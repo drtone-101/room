@@ -1,14 +1,32 @@
 # room — เว็บจองห้องประชุม
 
-เว็บจองห้องประชุม 4 ห้อง แบบ frontend อย่างเดียว ไฟล์เดียว (`index.html`) เก็บข้อมูลใน `localStorage`
+เว็บจองห้องประชุม 4 ห้อง: หน้าเว็บ `index.html` (HTML/CSS/JS ธรรมดา) + API บน Vercel Functions + ฐานข้อมูล Neon Postgres
 
-## วิธีใช้
-เปิด `index.html` ในเบราว์เซอร์ได้ทันที ไม่ต้องติดตั้งอะไร
+## โครงสร้าง
+```
+index.html              หน้าเว็บ (login + ตารางจอง)
+api/register.js         POST  สมัครสมาชิก
+api/login.js            POST  เข้าสู่ระบบ (ตั้ง cookie session แบบ HttpOnly)
+api/logout.js           POST  ออกจากระบบ
+api/me.js               GET   ผู้ใช้ที่ login อยู่
+api/bookings/index.js   GET ?date=YYYY-MM-DD / POST จอง
+api/bookings/[id].js    DELETE ยกเลิก (เฉพาะของตัวเอง)
+lib/                    db pool + helper (hash รหัสผ่าน, session, validation)
+db/schema.sql           ตาราง users / sessions / bookings
+```
 
-- สมัครสมาชิก / เข้าสู่ระบบ / ออกจากระบบ (รีเฟรชแล้วยัง login อยู่)
-- ตาราง 4 ห้อง × 9 ช่วงเวลา (08:00–17:00) เลือกวันที่ได้
-- กดช่อง "ว่าง" เพื่อจอง, ยกเลิกได้เฉพาะการจองของตัวเอง (มีถามยืนยัน)
-- จองย้อนหลังไม่ได้ (ช่องที่เลยเวลาเริ่มแล้วแสดง "หมดเวลา")
+## กฎที่บังคับฝั่ง server
+- ต้อง login ก่อนเรียก API การจอง
+- หนึ่งช่อง (ห้อง + วัน + ชั่วโมง) จองได้ครั้งเดียว — มี `UNIQUE (room_id, date, hour)` ใน DB กันจองชนกัน
+- ยกเลิกได้เฉพาะการจองของตัวเอง
+- จองย้อนหลังไม่ได้ (ช่องที่ถึงเวลาเริ่มแล้วตามเวลาไทย UTC+7)
+- ชื่อผู้ใช้ห้ามซ้ำ, ชื่อผู้ใช้ / รหัสผ่าน / หัวข้อห้ามว่าง
+- รหัสผ่านเก็บแบบ hash (scrypt + salt)
 
-## ข้อจำกัด
-เวอร์ชันสาธิต: รหัสผ่านเก็บเป็นข้อความตรง ๆ ในเบราว์เซอร์ และข้อมูลไม่แชร์ข้ามเครื่อง/เบราว์เซอร์ ถ้าจะใช้งานจริงต้องมี backend
+## Deploy
+1. สร้างตารางใน Neon ด้วย `db/schema.sql`
+2. ตั้ง environment variable `DATABASE_URL` (connection string ของ Neon แบบ pooled) ใน Vercel
+3. push ขึ้น `main` แล้ว Vercel deploy ให้อัตโนมัติ
+
+## รันในเครื่อง
+ใช้ `vercel dev` พร้อมตั้ง `DATABASE_URL` ในไฟล์ `.env` (ไฟล์นี้ไม่ถูก commit)
