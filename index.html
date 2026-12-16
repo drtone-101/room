@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>จองห้องประชุม</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Sarabun", "Noto Sans Thai", sans-serif;
+    background: #f4f6f8;
+    color: #1f2933;
+  }
+  .hidden { display: none !important; }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+  }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-secondary { background: #e5e7eb; color: #1f2933; }
+  .btn-secondary:hover { background: #d1d5db; }
+  .btn-danger { background: #dc2626; color: #fff; padding: 4px 10px; font-size: 13px; }
+  .btn-danger:hover { background: #b91c1c; }
+  input {
+    font: inherit;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+  }
+  input:focus { outline: 2px solid #93c5fd; border-color: #2563eb; }
+
+  /* Login */
+  #login-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    padding: 24px;
+    width: 100%;
+    max-width: 360px;
+  }
+  .card h1 { margin: 0 0 20px; font-size: 22px; text-align: center; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; margin-bottom: 6px; font-size: 14px; color: #52606d; }
+  .actions { display: flex; gap: 8px; margin-top: 8px; }
+  .actions button { flex: 1; }
+  .msg { min-height: 20px; margin-top: 12px; font-size: 14px; text-align: center; }
+  .msg.error { color: #dc2626; }
+  .msg.ok { color: #16a34a; }
+
+  /* Booking */
+  header {
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  header .user { font-weight: 600; flex: 1; min-width: 140px; }
+  header .date-wrap { display: flex; align-items: center; gap: 8px; }
+  header input[type="date"] { width: auto; padding: 8px 10px; }
+  main { padding: 16px; }
+  .table-wrap {
+    overflow-x: auto;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+  }
+  table { border-collapse: collapse; width: 100%; min-width: 640px; }
+  th, td {
+    border: 1px solid #e5e7eb;
+    padding: 8px;
+    text-align: center;
+    vertical-align: middle;
+    font-size: 14px;
+  }
+  thead th { background: #eef2ff; position: sticky; top: 0; }
+  th.time { background: #f8fafc; white-space: nowrap; width: 110px; }
+  td.free { color: #16a34a; cursor: pointer; }
+  td.free:hover { background: #f0fdf4; }
+  td.past { color: #9ca3af; background: #f9fafb; cursor: not-allowed; }
+  td.booked { background: #fef3c7; }
+  td.mine { background: #dbeafe; }
+  .b-title { font-weight: 600; word-break: break-word; }
+  .b-user { font-size: 12px; color: #52606d; margin: 2px 0 6px; }
+  .hint { font-size: 13px; color: #52606d; margin: 12px 4px 0; }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; z-index: 20;
+  }
+  .modal { background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 360px; }
+  .modal h2 { margin: 0 0 8px; font-size: 18px; }
+  .modal p { margin: 0 0 14px; color: #52606d; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<!-- หน้า Login -->
+<section id="login-screen" class="hidden">
+  <form id="login-form" class="card" autocomplete="off">
+    <h1>จองห้องประชุม</h1>
+    <div class="field">
+      <label for="username">ชื่อผู้ใช้</label>
+      <input id="username" type="text">
+    </div>
+    <div class="field">
+      <label for="password">รหัสผ่าน</label>
+      <input id="password" type="password">
+    </div>
+    <div class="actions">
+      <button type="submit" class="btn-primary" id="btn-login">เข้าสู่ระบบ</button>
+      <button type="button" class="btn-secondary" id="btn-register">สมัครสมาชิก</button>
+    </div>
+    <div id="login-msg" class="msg"></div>
+  </form>
+</section>
+
+<!-- หน้าจอง -->
+<section id="booking-screen" class="hidden">
+  <header>
+    <div class="user">ผู้ใช้: <span id="current-user"></span></div>
+    <div class="date-wrap">
+      <label for="date">วันที่</label>
+      <input id="date" type="date">
+    </div>
+    <button class="btn-secondary" id="btn-logout">ออกจากระบบ</button>
+  </header>
+  <main>
+    <div class="table-wrap">
+      <table>
+        <thead id="grid-head"></thead>
+        <tbody id="grid-body"></tbody>
+      </table>
+    </div>
+    <p class="hint">กดช่อง "ว่าง" เพื่อจอง · สีฟ้า = การจองของคุณ · สีเหลือง = การจองของคนอื่น</p>
+  </main>
+</section>
+
+<!-- Modal จอง -->
+<div id="book-modal" class="overlay hidden">
+  <form id="book-form" class="modal">
+    <h2>จองห้องประชุม</h2>
+    <p id="book-info"></p>
+    <div class="field">
+      <label for="title">หัวข้อการประชุม</label>
+      <input id="title" type="text" maxlength="100">
+    </div>
+    <div id="book-msg" class="msg error"></div>
+    <div class="actions">
+      <button type="button" class="btn-secondary" id="book-cancel">ปิด</button>
+      <button type="submit" class="btn-primary">จอง</button>
+    </div>
+  </form>
+</div>
+
+<!-- Modal ยืนยันยกเลิก -->
+<div id="confirm-modal" class="overlay hidden">
+  <div class="modal">
+    <h2>ยืนยันการยกเลิก</h2>
+    <p id="confirm-info"></p>
+    <div class="actions">
+      <button type="button" class="btn-secondary" id="confirm-no">ไม่ยกเลิก</button>
+      <button type="button" class="btn-danger" id="confirm-yes" style="padding:10px 16px">ยกเลิกการจอง</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var ROOMS = [
+    { id: 1, name: "ห้องประชุม 1" },
+    { id: 2, name: "ห้องประชุม 2" },
+    { id: 3, name: "ห้องประชุม 3" },
+    { id: 4, name: "ห้องประชุม 4" }
+  ];
+  var HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16]; // 08:00–17:00, 9 ช่อง
+
+  // ---------- storage ----------
+  function load(key, fallback) {
+    try {
+      var v = localStorage.getItem(key);
+      return v === null ? fallback : JSON.parse(v);
+    } catch (e) { return fallback; }
+  }
+  function save(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+
+  function getUsers() { return load("users", []); }
+  function getBookings() { return load("bookings", []); }
+  function getCurrentUser() { return load("currentUser", null); }
+
+  // ---------- helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function hourLabel(h) { return pad(h) + ":00–" + pad(h + 1) + ":00"; }
+  function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function isPast(date, hour) {
+    // ช่องที่เริ่มไปแล้วถือว่าย้อนหลัง
+    var parts = date.split("-");
+    var slot = new Date(+parts[0], +parts[1] - 1, +parts[2], hour, 0, 0);
+    return slot.getTime() <= Date.now();
+  }
+  function formatThaiDate(date) {
+    var p = date.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("th-TH", {
+      weekday: "long", year: "numeric", month: "long", day: "numeric"
+    });
+  }
+
+  // ---------- screens ----------
+  function showScreen() {
+    var user = getCurrentUser();
+    var valid = user && getUsers().some(function (u) { return u.username === user; });
+    if (valid) {
+      $("login-screen").classList.add("hidden");
+      $("booking-screen").classList.remove("hidden");
+      $("current-user").textContent = user;
+      if (!$("date").value) $("date").value = todayStr();
+      renderGrid();
+    } else {
+      localStorage.removeItem("currentUser");
+      $("booking-screen").classList.add("hidden");
+      $("login-screen").classList.remove("hidden");
+    }
+  }
+
+  // ---------- login / register ----------
+  function setLoginMsg(text, type) {
+    var el = $("login-msg");
+    el.textContent = text;
+    el.className = "msg " + (type || "");
+  }
+  function readCredentials() {
+    return { username: $("username").value.trim(), password: $("password").value };
+  }
+
+  $("login-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = readCredentials();
+    var ok = getUsers().some(function (u) {
+      return u.username === c.username && u.password === c.password;
+    });
+    if (!c.username || !c.password || !ok) {
+      setLoginMsg("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", "error");
+      return;
+    }
+    save("currentUser", c.username);
+    $("password").value = "";
+    setLoginMsg("");
+    showScreen();
+  });
+
+  $("btn-register").addEventListener("click", function () {
+    var c = readCredentials();
+    if (!c.username || !c.password) {
+      setLoginMsg("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน", "error");
+      return;
+    }
+    var users = getUsers();
+    if (users.some(function (u) { return u.username === c.username; })) {
+      setLoginMsg("ชื่อผู้ใช้นี้มีอยู่แล้ว", "error");
+      return;
+    }
+    users.push({ username: c.username, password: c.password });
+    save("users", users);
+    setLoginMsg("สมัครสมาชิกสำเร็จ กด \"เข้าสู่ระบบ\" ได้เลย", "ok");
+  });
+
+  $("btn-logout").addEventListener("click", function () {
+    localStorage.removeItem("currentUser");
+    $("username").value = "";
+    $("password").value = "";
+    setLoginMsg("");
+    showScreen();
+  });
+
+  $("date").addEventListener("change", function () {
+    if (!$("date").value) $("date").value = todayStr();
+    renderGrid();
+  });
+
+  // ---------- grid ----------
+  function renderGrid() {
+    var date = $("date").value;
+    var me = getCurrentUser();
+    var bookings = getBookings().filter(function (b) { return b.date === date; });
+
+    var head = "<tr><th class='time'>เวลา</th>";
+    ROOMS.forEach(function (r) { head += "<th>" + r.name + "</th>"; });
+    $("grid-head").innerHTML = head + "</tr>";
+
+    var body = $("grid-body");
+    body.innerHTML = "";
+    HOURS.forEach(function (h) {
+      var tr = document.createElement("tr");
+      var th = document.createElement("th");
+      th.className = "time";
+      th.textContent = hourLabel(h);
+      tr.appendChild(th);
+
+      ROOMS.forEach(function (r) {
+        var td = document.createElement("td");
+        var b = bookings.find(function (x) { return x.roomId === r.id && x.hour === h; });
+        if (b) {
+          td.className = b.username === me ? "booked mine" : "booked";
+          var t = document.createElement("div");
+          t.className = "b-title";
+          t.textContent = b.title;
+          var u = document.createElement("div");
+          u.className = "b-user";
+          u.textContent = "โดย " + b.username;
+          td.appendChild(t);
+          td.appendChild(u);
+          if (b.username === me) {
+            var btn = document.createElement("button");
+            btn.className = "btn-danger";
+            btn.textContent = "ยกเลิก";
+            btn.addEventListener("click", function () { askCancel(b); });
+            td.appendChild(btn);
+          }
+        } else if (isPast(date, h)) {
+          td.className = "past";
+          td.textContent = "หมดเวลา";
+        } else {
+          td.className = "free";
+          td.textContent = "ว่าง";
+          td.addEventListener("click", function () { openBook(r, date, h); });
+        }
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  // ---------- booking ----------
+  var pending = null;
+
+  function openBook(room, date, hour) {
+    pending = { room: room, date: date, hour: hour };
+    $("book-info").textContent = room.name + " · " + formatThaiDate(date) + " · " + hourLabel(hour);
+    $("title").value = "";
+    $("book-msg").textContent = "";
+    $("book-modal").classList.remove("hidden");
+    $("title").focus();
+  }
+  function closeBook() {
+    pending = null;
+    $("book-modal").classList.add("hidden");
+  }
+  $("book-cancel").addEventListener("click", closeBook);
+
+  $("book-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!pending) return;
+    var title = $("title").value.trim();
+    if (!title) { $("book-msg").textContent = "กรุณากรอกหัวข้อการประชุม"; return; }
+    if (isPast(pending.date, pending.hour)) {
+      $("book-msg").textContent = "ไม่สามารถจองย้อนหลังได้";
+      return;
+    }
+    var bookings = getBookings();
+    var taken = bookings.some(function (b) {
+      return b.roomId === pending.room.id && b.date === pending.date && b.hour === pending.hour;
+    });
+    if (taken) {
+      $("book-msg").textContent = "ช่องนี้ถูกจองไปแล้ว";
+      renderGrid();
+      return;
+    }
+    bookings.push({
+      id: genId(),
+      roomId: pending.room.id,
+      date: pending.date,
+      hour: pending.hour,
+      title: title,
+      username: getCurrentUser()
+    });
+    save("bookings", bookings);
+    closeBook();
+    renderGrid();
+  });
+
+  // ---------- cancel ----------
+  var toCancel = null;
+
+  function askCancel(b) {
+    toCancel = b;
+    var room = ROOMS.find(function (r) { return r.id === b.roomId; });
+    $("confirm-info").textContent = "ยกเลิก \"" + b.title + "\" " + room.name + " " + hourLabel(b.hour) + " ใช่หรือไม่?";
+    $("confirm-modal").classList.remove("hidden");
+  }
+  $("confirm-no").addEventListener("click", function () {
+    toCancel = null;
+    $("confirm-modal").classList.add("hidden");
+  });
+  $("confirm-yes").addEventListener("click", function () {
+    var me = getCurrentUser();
+    if (toCancel && toCancel.username === me) {
+      save("bookings", getBookings().filter(function (b) {
+        return !(b.id === toCancel.id && b.username === me);
+      }));
+    }
+    toCancel = null;
+    $("confirm-modal").classList.add("hidden");
+    renderGrid();
+  });
+
+  // ปิด modal ด้วย Esc
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      closeBook();
+      toCancel = null;
+      $("confirm-modal").classList.add("hidden");
+    }
+  });
+
+  // ซิงก์เมื่อเปิดหลายแท็บ
+  window.addEventListener("storage", function () { showScreen(); });
+
+  showScreen();
+})();
+</script>
+</body>
+</html>
